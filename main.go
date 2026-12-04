@@ -1,13 +1,12 @@
 package main
 
 import (
-	"flag"
-	"log"
-	"fmt"
 	"crypto/sha1"
+	"flag"
+	"fmt"
+	"log"
 	"math/big"
 )
-
 
 func main() {
 	// Required arguments
@@ -61,13 +60,11 @@ func main() {
 	// Validate nodeID
 	if *nodeID != "" {
 		_, ok := new(big.Int).SetString(*nodeID, 10)
-		
+
 		if !ok {
 			log.Fatal("-i is not a valid nodeID")
 		}
 	}
-	
-	
 
 	client(*ip, *port, *joinAddress, *joinPort,
 		*stabilizeInterval, *fixFingersInterval,
@@ -78,7 +75,7 @@ func main() {
 func client(ip string, port int, joinAddress string, joinPort int, stabilizeInterval int, fixFingersInterval int, checkPredecessorInterval int, successorCount int, nodeID string) {
 
 	address := fmt.Sprintf("%s:%d", ip, port)
-	
+
 	var id *big.Int
 
 	if nodeID != "" {
@@ -86,27 +83,54 @@ func client(ip string, port int, joinAddress string, joinPort int, stabilizeInte
 	} else {
 		id = hashString(address)
 	}
-	
+
 	n_ref := NodeRef{Address: address, ID: id}
 	n := Node{SelfRef: n_ref}
 
+	// Initialize the node's data structures.
 	if joinAddress == "" {
 		n.create(successorCount)
 	} else {
+		n.init(successorCount)
+	}
+
+	// Start the RPC server.
+	err := startRPCServer(&n)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Join an existing ring if specified.
+	if joinAddress != "" {
 		joinAddressFull := fmt.Sprintf("%s:%d", joinAddress, joinPort)
-	
+
 		n_prim := NodeRef{
 			Address: joinAddressFull,
-			ID:      nil, 
 		}
-	// ska ändras när vi skrivit join
-		n.join(n_prim)
+
+		err := n.join(n_prim)
+		if err != nil {
+			log.Fatal(err)
+		}
+
+		log.Println("Successfully joined the Chord ring")
+	} else {
+		log.Println("Created a new Chord ring")
 	}
+
+	log.Println("Node running at:", address)
+	log.Println("Node ID:", id)
+
+	go n.runStabilize(stabilizeInterval)
+	go n.runFixFingers(fixFingersInterval)
+	go n.runCheckPredecessor(checkPredecessorInterval)
+
+	// Keep the node running.
+	select {}
 }
 
 func hashString(input string) *big.Int {
-    hasher := sha1.New()
-    hasher.Write([]byte(input))
-    return new(big.Int).SetBytes(hasher.Sum(nil))
+	hasher := sha1.New()
+	hasher.Write([]byte(input))
+	return new(big.Int).SetBytes(hasher.Sum(nil))
 }
-
