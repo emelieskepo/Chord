@@ -56,6 +56,8 @@ type GetFileReply struct {
 	Content string
 }
 
+// call performs a synchronous RPC to the node at address. A new connection
+// is opened for every call.
 func call(address string, method string, request interface{}, reply interface{}) error {
 	conn, err := net.DialTimeout("tcp", address, 2*time.Second)
 	if err != nil {
@@ -66,7 +68,33 @@ func call(address string, method string, request interface{}, reply interface{})
 	return client.Call(method, request, reply)
 }
 
-// Starts the RPC server for this Chord node.
+// fetchNodeInfo asks the node at address for its NodeRef. It also works as
+// a liveness check.
+func fetchNodeInfo(address string) (NodeRef, error) {
+	var reply NodeInfoReply
+
+	err := call(address, "Node.GetNodeInfo", &EmptyArgs{}, &reply)
+	if err != nil {
+		return NodeRef{}, err
+	}
+
+	return reply.Node, nil
+}
+
+// fetchSuccessors retrieves the successor list of the node at address.
+func fetchSuccessors(address string) ([]NodeRef, error) {
+	var reply SuccessorsReply
+
+	err := call(address, "Node.GetSuccessors", &EmptyArgs{}, &reply)
+	if err != nil {
+		return nil, err
+	}
+
+	return reply.Successors, nil
+}
+
+// startRPCServer registers the node as an RPC service and starts accepting
+// connections in the background.
 func startRPCServer(n *Node) error {
 	server := rpc.NewServer()
 

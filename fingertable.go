@@ -1,27 +1,42 @@
 package main
 
-import "math/big"
+// initFingerTable returns a 1-indexed finger table where every entry points
+// at self.
+func initFingerTable(self NodeRef) []NodeRef {
+	fingerTable := make([]NodeRef, m+1)
 
-const m = 160 // Keysize in bits, from the paper's notation
+	for i := 1; i <= m; i++ {
+		fingerTable[i] = self
+	}
 
-var two = big.NewInt(2)
-var hashMod = new(big.Int).Exp(two, big.NewInt(m), nil)
-
-func jump(id *big.Int, fingerEntry int) *big.Int {
-	fingerEntryMinus1 := big.NewInt(int64(fingerEntry) - 1)
-	jump := new(big.Int).Exp(two, fingerEntryMinus1, nil)
-	sum := new(big.Int).Add(id, jump)
-
-	return new(big.Int).Mod(sum, hashMod)
+	return fingerTable
 }
 
-func between(value, start, end *big.Int, inclusive bool) bool {
-	if end.Cmp(start) > 0 {
-		return (start.Cmp(value) < 0 && value.Cmp(end) < 0) ||
-			(inclusive && value.Cmp(end) == 0)
-	} else {
-		return start.Cmp(value) < 0 ||
-			value.Cmp(end) < 0 ||
-			(inclusive && value.Cmp(end) == 0)
+// nextFingerIndex advances the round-robin finger counter and returns the
+// index of the finger that should be fixed next (1..m).
+func (n *Node) nextFingerIndex() int {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	n.next = n.next%m + 1
+	return n.next
+}
+
+// fixFingers refreshes one finger table entry per call, cycling through
+// all entries over time.
+func (n *Node) fixFingers() error {
+	next := n.nextFingerIndex()
+
+	start := jump(n.SelfRef.ID, next)
+
+	successor, err := findSuccessor(start, n.SelfRef, maxLookupSteps)
+	if err != nil {
+		return err
 	}
+
+	n.mu.Lock()
+	n.FingerTable[next] = successor
+	n.mu.Unlock()
+
+	return nil
 }
