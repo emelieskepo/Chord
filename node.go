@@ -37,7 +37,7 @@ func (n *Node) create(successorCount int) {
 }
 
 func (n *Node) join(n_prim NodeRef) error {
-	// Ask the existing node for its information.
+	// Ask the bootstrap node for its information.
 	var reply NodeInfoReply
 
 	err := call(
@@ -46,7 +46,6 @@ func (n *Node) join(n_prim NodeRef) error {
 		&EmptyArgs{},
 		&reply,
 	)
-
 	if err != nil {
 		return err
 	}
@@ -60,13 +59,32 @@ func (n *Node) join(n_prim NodeRef) error {
 		return err
 	}
 
-	// Initialize the successor list with the discovered successor.
-	n.mu.Lock()
+	// Retrieve the successor's successor list.
+	var successorsReply SuccessorsReply
 
-	for i := range n.Successors {
-		n.Successors[i] = successor
+	err = call(
+		successor.Address,
+		"Node.GetSuccessors",
+		&EmptyArgs{},
+		&successorsReply,
+	)
+	if err != nil {
+		return err
 	}
-	n.mu.Unlock()
+
+	// Initialize the local successor list.
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	n.Successors[0] = successor
+
+	for i := 1; i < len(n.Successors); i++ {
+		if i-1 < len(successorsReply.Successors) {
+			n.Successors[i] = successorsReply.Successors[i-1]
+		} else {
+			n.Successors[i] = n.SelfRef
+		}
+	}
 
 	return nil
 }
@@ -99,86 +117,107 @@ func findSuccessor(id *big.Int, start NodeRef, maxSteps int) (NodeRef, error) {
 }
 
 func (n *Node) stabilize() error {
-
+	// Copy the successor list.
 	n.mu.RLock()
+	successors := append([]NodeRef(nil), n.Successors...)
+	n.mu.RUnlock()
 
-	if len(n.Successors) == 0 {
-		n.mu.RUnlock()
+	if len(successors) == 0 {
 		return fmt.Errorf("successor list is empty")
 	}
 
-	successor := n.Successors[0]
-	n.mu.RUnlock()
+	// Try each successor until a working one is found.
+	for _, candidate := range successors {
 
-	// Ask the successor for its predecessor.
-	var reply PredecessorReply
+		// Ask the candidate for its predecessor.
+		var predecessorReply PredecessorReply
 
-	err := call(
-		successor.Address,
-		"Node.GetPredecessor",
-		&EmptyArgs{},
-		&reply,
-	)
-
-	if err != nil {
-		return err
-	}
-
-	// Check whether the successor's predecessor
-	// is a better successor for this node.
-	if reply.HasPredecessor &&
-		between(
-			reply.Predecessor.ID,
-			n.SelfRef.ID,
-			successor.ID,
-			false,
-		) {
-
-		successor = reply.Predecessor
-	}
-
-	// Notify the successor.
-	var notifyReply NotifyReply
-
-	err = call(
-		successor.Address,
-		"Node.Notify",
-		&NotifyRequest{Candidate: n.SelfRef},
-		&notifyReply,
-	)
-
-	if err != nil {
-		return err
-	}
-
-	// Retrieve the successor's successor list.
-	var successorsReply SuccessorsReply
-
-	err = call(
-		successor.Address,
-		"Node.GetSuccessors",
-		&EmptyArgs{},
-		&successorsReply,
-	)
-
-	if err != nil {
-		return err
-	}
-
-	// Update the local successor list.
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.Successors[0] = successor
-
-	for i := 1; i < len(n.Successors); i++ {
-		if i-1 < len(successorsReply.Successors) {
-			n.Successors[i] = successorsReply.Successors[i-1]
-		} else {
-			n.Successors[i] = n.SelfRef
+		err := call(
+			candidate.Address,
+			"Node.GetPredecessor",
+			&EmptyArgs{},
+			&predecessorReply,
+		)
+		if err != nil {
+			continue
 		}
+
+		successor := candidate
+
+		// Check if the candidate's predecessor is a better successor.
+		if predecessorReply.HasPredecessor &&
+			between(
+				predecessorReply.Predecessor.ID,
+				n.SelfRef.ID,
+				candidate.ID,
+				false,
+			) {
+
+			var info NodeInfoReply
+
+			err := call(
+				predecessorReply.Predecessor.Address,
+				"Node.GetNodeInfo",
+				&EmptyArgs{},
+				&info,
+			)
+
+			if err == nil {
+				successor = predecessorReply.Predecessor
+			}
+		}
+
+		// Notify the selected successor.
+		var notifyReply NotifyReply
+
+		err = call(
+			successor.Address,
+			"Node.Notify",
+			&NotifyRequest{Candidate: n.SelfRef},
+			&notifyReply,
+		)
+		if err != nil {
+			continue
+		}
+
+		// Retrieve the selected successor's successor list.
+		var successorsReply SuccessorsReply
+
+		err = call(
+			successor.Address,
+			"Node.GetSuccessors",
+			&EmptyArgs{},
+			&successorsReply,
+		)
+		if err != nil {
+			continue
+		}
+
+		// Update the local successor list.
+		n.mu.Lock()
+
+		if len(n.Successors) == 0 {
+			n.mu.Unlock()
+			return fmt.Errorf("successor list is empty")
+		}
+
+		n.Successors[0] = successor
+
+		for i := 1; i < len(n.Successors); i++ {
+			if i-1 < len(successorsReply.Successors) {
+				n.Successors[i] = successorsReply.Successors[i-1]
+			} else {
+				n.Successors[i] = n.SelfRef
+			}
+		}
+
+		n.mu.Unlock()
+		log.Println("Stabilize successful. Successor:", successor.Address)
+
+		return nil
 	}
 
-	return nil
+	return fmt.Errorf("no reachable successor found")
 }
 
 func (n *Node) runStabilize(interval int) {
@@ -345,6 +384,29 @@ func (n *Node) GetNodeInfo(args *EmptyArgs, reply *NodeInfoReply) error {
 	defer n.mu.RUnlock()
 
 	reply.Node = n.SelfRef
+	return nil
+}
+
+func (n *Node) StoreFile(request *StoreFileRequest, reply *NotifyReply) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+
+	n.Files[request.Filename] = request.Content
+
+	return nil
+}
+
+func (n *Node) GetFile(request *GetFileRequest, reply *GetFileReply) error {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+
+	content, exists := n.Files[request.Filename]
+
+	reply.Found = exists
+	if exists {
+		reply.Content = content
+	}
+
 	return nil
 }
 

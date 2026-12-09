@@ -125,8 +125,8 @@ func client(ip string, port int, joinAddress string, joinPort int, stabilizeInte
 	go n.runFixFingers(fixFingersInterval)
 	go n.runCheckPredecessor(checkPredecessorInterval)
 
-	// Keep the node running.
-	select {}
+	// Start the command loop.
+	n.commandLoop()
 }
 
 func hashString(input string) *big.Int {

@@ -42,6 +42,20 @@ type SuccessorsReply struct {
 	Successors []NodeRef
 }
 
+type StoreFileRequest struct {
+	Filename string
+	Content  string
+}
+
+type GetFileRequest struct {
+	Filename string
+}
+
+type GetFileReply struct {
+	Found   bool
+	Content string
+}
+
 func call(address string, method string, request interface{}, reply interface{}) error {
 	conn, err := net.DialTimeout("tcp", address, 2*time.Second)
 	if err != nil {
