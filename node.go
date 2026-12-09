@@ -61,9 +61,12 @@ func (n *Node) join(n_prim NodeRef) error {
 	}
 
 	// Initialize the successor list with the discovered successor.
+	n.mu.Lock()
+
 	for i := range n.Successors {
 		n.Successors[i] = successor
 	}
+	n.mu.Unlock()
 
 	return nil
 }
@@ -162,10 +165,9 @@ func (n *Node) stabilize() error {
 		return err
 	}
 
+	// Update the local successor list.
 	n.mu.Lock()
 	defer n.mu.Unlock()
-
-	// Update the local successor list.
 	n.Successors[0] = successor
 
 	for i := 1; i < len(n.Successors); i++ {
@@ -299,9 +301,15 @@ func (n *Node) checkPredecessor() error {
 		&reply,
 	)
 
+	// Remove the predecessor only if it is still the same node that failed.
 	if err != nil {
 		n.mu.Lock()
-		n.Predecessor = nil
+
+		if n.Predecessor != nil &&
+			n.Predecessor.Address == predecessor.Address {
+			n.Predecessor = nil
+		}
+
 		n.mu.Unlock()
 	}
 
