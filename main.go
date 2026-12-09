@@ -12,7 +12,7 @@ func main() {
 	runClient(cfg)
 }
 
-// runClient creates the node, starts serving RPCs, creates or joins a ring,
+// Creates the node, starts serving RPCs, creates or joins a ring,
 // starts the periodic maintenance tasks and finally hands over to the
 // interactive command loop.
 func runClient(cfg Config) {
@@ -23,9 +23,9 @@ func runClient(cfg Config) {
 	}
 
 	if cfg.JoinAddress != "" {
-		bootstrap := NodeRef{Address: cfg.joinTarget()}
+		n_prim := NodeRef{Address: cfg.joinTarget()}
 
-		if err := n.join(bootstrap); err != nil {
+		if err := n.join(n_prim); err != nil {
 			log.Fatal(err)
 		}
 		log.Println("Successfully joined the Chord ring")

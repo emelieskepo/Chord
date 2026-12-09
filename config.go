@@ -7,7 +7,7 @@ import (
 	"math/big"
 )
 
-// Config holds the command-line arguments of the Chord client.
+// Holds the command-line arguments of the Chord client.
 type Config struct {
 	IP                       string
 	Port                     int
@@ -20,7 +20,7 @@ type Config struct {
 	NodeID                   string
 }
 
-// parseFlags reads the command-line arguments into a Config.
+// Reads the command-line arguments into a Config.
 func parseFlags() Config {
 	var cfg Config
 
@@ -42,18 +42,22 @@ func parseFlags() Config {
 	return cfg
 }
 
-// validate checks that all arguments are present and within their allowed ranges.
+// Checks that all arguments are present and within their allowed ranges.
 func (c Config) validate() error {
 	if c.IP == "" {
-		return errors.New("Missing required argument: -a")
+		return errors.New("missing required argument: -a")
 	}
 
 	if c.Port < 1 || c.Port > 65535 { // Highest valid network port number for TCP
-		return errors.New("Invalid or missing port: -p must be between 1 and 65535")
+		return errors.New("invalid or missing port: -p must be between 1 and 65535")
 	}
 
 	if (c.JoinAddress == "") != (c.JoinPort == 0) {
 		return errors.New("--ja and --jp must be specified together")
+	}
+
+	if c.JoinAddress != "" && (c.JoinPort < 1 || c.JoinPort > 65535) {
+    return errors.New("invalid join port: --jp must be between 1 and 65535")
 	}
 
 	if !inRange(c.StabilizeInterval, 1, 60000) {
@@ -73,25 +77,32 @@ func (c Config) validate() error {
 	}
 
 	if c.NodeID != "" {
-		if _, ok := new(big.Int).SetString(c.NodeID, 10); !ok {
-			return errors.New("-i is not a valid nodeID")
+    	id, ok := new(big.Int).SetString(c.NodeID, 10)
+    	if !ok || id.Sign() < 0 {
+       		return errors.New("-i must be a non-negative decimal nodeID")
+    	}
+
+		// Chord uses a 160-bit identifier space: 0 <= ID < 2^160
+		limit := new(big.Int).Lsh(big.NewInt(1), 160)
+		if id.Cmp(limit) >= 0 {
+			return errors.New("-i must be smaller than 2^160")
 		}
 	}
 
 	return nil
 }
 
-// address returns this node's "<IP>:<Port>" address.
+// Returns this node's "<IP>:<Port>" address.
 func (c Config) address() string {
 	return fmt.Sprintf("%s:%d", c.IP, c.Port)
 }
 
-// joinTarget returns the "<IP>:<Port>" address of the node to join.
+// Returns the "<IP>:<Port>" address of the node to join.
 func (c Config) joinTarget() string {
 	return fmt.Sprintf("%s:%d", c.JoinAddress, c.JoinPort)
 }
 
-// id returns the node ID: the -i value if given, otherwise the SHA-1 hash
+// Returns the node ID: the -i value if given, otherwise the SHA-1 hash
 // of the node's address.
 func (c Config) id() *big.Int {
 	if c.NodeID != "" {

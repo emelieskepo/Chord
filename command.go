@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// commandLoop reads commands from stdin until EOF.
+// Reads commands from stdin until EOF.
 func (n *Node) commandLoop() {
 	scanner := bufio.NewScanner(os.Stdin)
 
@@ -29,7 +29,7 @@ func (n *Node) commandLoop() {
 	}
 }
 
-// executeCommand runs one of the supported commands:
+// Runs one of the supported commands:
 // StoreFile <path>, Lookup <filename> and PrintState.
 func (n *Node) executeCommand(command, argument string) {
 	switch command {
@@ -61,7 +61,7 @@ func (n *Node) executeCommand(command, argument string) {
 	}
 }
 
-// storeLocalFile reads a file from local disk and uploads it to the node
+// Reads a file from local disk and uploads it to the node
 // that owns the hash of its filename.
 func (n *Node) storeLocalFile(path string) error {
 	content, err := os.ReadFile(path)
@@ -96,7 +96,7 @@ func (n *Node) storeLocalFile(path string) error {
 	return nil
 }
 
-// lookupFile finds the node owning filename and prints that node's
+// Finds the node owning filename and prints that node's
 // information together with the file contents.
 func (n *Node) lookupFile(filename string) error {
 	owner, err := findSuccessor(hashString(filename), n.SelfRef, maxLookupSteps)

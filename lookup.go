@@ -5,7 +5,7 @@ import (
 	"math/big"
 )
 
-// findSuccessor iteratively finds the successor of id, starting at start.
+// Iteratively finds the successor of id, starting at start.
 // Each step asks a node either for the answer or for a node closer to id.
 func findSuccessor(id *big.Int, start NodeRef, maxSteps int) (NodeRef, error) {
 	current := start
@@ -33,7 +33,7 @@ func findSuccessor(id *big.Int, start NodeRef, maxSteps int) (NodeRef, error) {
 	return NodeRef{}, fmt.Errorf("successor lookup exceeded maximum steps")
 }
 
-// FindSuccessorStep is an RPC handler performing one step of a lookup using
+// An RPC handler performing one step of a lookup using
 // only local knowledge. It either returns the successor of the requested ID
 // (Found = true) or the closest preceding node to continue the search at.
 func (n *Node) FindSuccessorStep(request *FindSuccessorRequest, reply *FindSuccessorReply) error {
@@ -57,7 +57,7 @@ func (n *Node) FindSuccessorStep(request *FindSuccessorRequest, reply *FindSucce
 	return nil
 }
 
-// closestPrecedingNode searches the finger table, from the farthest entry,
+// Searches the finger table, from the farthest entry,
 // for the node that most closely precedes id. Falls back to the successor.
 // The caller must hold n.mu.
 func (n *Node) closestPrecedingNode(id *big.Int) NodeRef {

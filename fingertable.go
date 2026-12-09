@@ -1,7 +1,6 @@
 package main
 
-// initFingerTable returns a 1-indexed finger table where every entry points
-// at self.
+// Returns a 1-indexed finger table where every entry points at self.
 func initFingerTable(self NodeRef) []NodeRef {
 	fingerTable := make([]NodeRef, m+1)
 
@@ -12,7 +11,7 @@ func initFingerTable(self NodeRef) []NodeRef {
 	return fingerTable
 }
 
-// nextFingerIndex advances the round-robin finger counter and returns the
+// Advances the finger counter and returns the
 // index of the finger that should be fixed next (1..m).
 func (n *Node) nextFingerIndex() int {
 	n.mu.Lock()
@@ -22,7 +21,7 @@ func (n *Node) nextFingerIndex() int {
 	return n.next
 }
 
-// fixFingers refreshes one finger table entry per call, cycling through
+// Refreshes one finger table entry per call, cycling through
 // all entries over time.
 func (n *Node) fixFingers() error {
 	next := n.nextFingerIndex()

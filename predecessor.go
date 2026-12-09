@@ -1,6 +1,6 @@
 package main
 
-// GetPredecessor is an RPC handler returning this node's predecessor, if any.
+// An RPC handler returning this node's predecessor, if any.
 func (n *Node) GetPredecessor(args *EmptyArgs, reply *PredecessorReply) error {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
@@ -16,7 +16,7 @@ func (n *Node) GetPredecessor(args *EmptyArgs, reply *PredecessorReply) error {
 	return nil
 }
 
-// Notify is an RPC handler called by a node that believes it might be this
+// An RPC handler called by a node that believes it might be this
 // node's predecessor. The candidate is accepted if there is no predecessor
 // or the candidate lies between the current predecessor and this node.
 func (n *Node) Notify(request *NotifyRequest, reply *NotifyReply) error {
@@ -38,7 +38,7 @@ func (n *Node) Notify(request *NotifyRequest, reply *NotifyReply) error {
 	return nil
 }
 
-// checkPredecessor clears the predecessor if it no longer responds.
+// Clears the predecessor if it no longer responds.
 func (n *Node) checkPredecessor() error {
 	n.mu.RLock()
 
@@ -58,7 +58,7 @@ func (n *Node) checkPredecessor() error {
 	return nil
 }
 
-// clearPredecessor removes the predecessor, but only if it is still the
+// Removes the predecessor, but only if it is still the
 // same node that was found to have failed.
 func (n *Node) clearPredecessor(failed NodeRef) {
 	n.mu.Lock()

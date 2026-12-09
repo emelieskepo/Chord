@@ -3,6 +3,7 @@
 *.out
 *.test
 /chord
+*.txt
 
 # Go coverage
 coverage.out

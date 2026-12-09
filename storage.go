@@ -1,6 +1,6 @@
 package main
 
-// StoreFile is an RPC handler that stores a file on this node.
+// An RPC handler that stores a file on this node.
 func (n *Node) StoreFile(request *StoreFileRequest, reply *NotifyReply) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -10,7 +10,7 @@ func (n *Node) StoreFile(request *StoreFileRequest, reply *NotifyReply) error {
 	return nil
 }
 
-// GetFile is an RPC handler returning the content of a file stored on this
+// An RPC handler returning the content of a file stored on this
 // node, if present.
 func (n *Node) GetFile(request *GetFileRequest, reply *GetFileReply) error {
 	n.mu.RLock()

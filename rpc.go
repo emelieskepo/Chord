@@ -15,10 +15,12 @@ type NodeInfoReply struct {
 	Node NodeRef
 }
 
+// Request for retrieving a node's successor.
 type FindSuccessorRequest struct {
 	ID *big.Int
 }
 
+// Reply containing if a successor has been found an a reference to it.
 type FindSuccessorReply struct {
 	Found bool
 	Node  NodeRef
@@ -35,6 +37,7 @@ type NotifyRequest struct {
 	Candidate NodeRef
 }
 
+// Empty reply for RPCs that return no data.
 type NotifyReply struct{}
 
 // Reply containing a node's successor list.
@@ -42,33 +45,43 @@ type SuccessorsReply struct {
 	Successors []NodeRef
 }
 
+// Request to store a file.
 type StoreFileRequest struct {
 	Filename string
 	Content  string
 }
 
+// Request to get a file.
 type GetFileRequest struct {
 	Filename string
 }
 
+// Reply containing if the file was found and the file's content.
 type GetFileReply struct {
 	Found   bool
 	Content string
 }
 
-// call performs a synchronous RPC to the node at address. A new connection
-// is opened for every call.
+// Performs a synchronous RPC to the node at address. A new connection is opened for every call.
 func call(address string, method string, request interface{}, reply interface{}) error {
-	conn, err := net.DialTimeout("tcp", address, 2*time.Second)
-	if err != nil {
-		return err
-	}
-	client := rpc.NewClient(conn)
-	defer client.Close()
-	return client.Call(method, request, reply)
+    conn, err := net.DialTimeout("tcp", address, 2*time.Second)
+    if err != nil {
+        return err
+    }
+    defer conn.Close()
+
+    // Set a deadline for the entire RPC communication.
+    if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+        return err
+    }
+
+    client := rpc.NewClient(conn)
+    defer client.Close()
+
+    return client.Call(method, request, reply)
 }
 
-// fetchNodeInfo asks the node at address for its NodeRef. It also works as
+// Asks the node at address for its NodeRef. It also works as
 // a liveness check.
 func fetchNodeInfo(address string) (NodeRef, error) {
 	var reply NodeInfoReply
@@ -81,7 +94,7 @@ func fetchNodeInfo(address string) (NodeRef, error) {
 	return reply.Node, nil
 }
 
-// fetchSuccessors retrieves the successor list of the node at address.
+// Retrieves the successor list of the node at address.
 func fetchSuccessors(address string) ([]NodeRef, error) {
 	var reply SuccessorsReply
 
@@ -93,7 +106,7 @@ func fetchSuccessors(address string) ([]NodeRef, error) {
 	return reply.Successors, nil
 }
 
-// startRPCServer registers the node as an RPC service and starts accepting
+// Registers the node as an RPC service and starts accepting
 // connections in the background.
 func startRPCServer(n *Node) error {
 	server := rpc.NewServer()

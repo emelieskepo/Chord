@@ -2,7 +2,7 @@ package main
 
 import "fmt"
 
-// printState prints the node's local state: own information, stored files,
+// Prints the node's local state: own information, stored files,
 // successor list, finger table and predecessor.
 func (n *Node) printState() {
 	n.mu.RLock()
@@ -45,7 +45,7 @@ func (n *Node) printSuccessors() {
 	}
 }
 
-// printFingerTable prints the finger table, skipping entries that are equal
+// Prints the finger table, skipping entries that are equal
 // to the previously printed one.
 func (n *Node) printFingerTable() {
 	fmt.Println("\n--- Finger Table ---")

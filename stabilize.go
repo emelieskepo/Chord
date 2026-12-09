@@ -5,7 +5,7 @@ import (
 	"log"
 )
 
-// stabilize verifies this node's immediate successor and tells it about
+// Verifies this node's immediate successor and tells it about
 // this node. It tries each entry in the successor list until one works,
 // which lets the node recover from successor failures.
 func (n *Node) stabilize() error {
@@ -26,7 +26,7 @@ func (n *Node) stabilize() error {
 	return fmt.Errorf("no reachable successor found")
 }
 
-// stabilizeVia runs one stabilization round using candidate as the current
+// Runs one stabilization round using candidate as the current
 // successor. It returns an error if candidate (or the node chosen instead)
 // cannot be reached.
 func (n *Node) stabilizeVia(candidate NodeRef) error {
@@ -69,7 +69,7 @@ func (n *Node) stabilizeVia(candidate NodeRef) error {
 	return nil
 }
 
-// betterSuccessor returns the candidate's predecessor if it lies between
+// Returns the candidate's predecessor if it lies between
 // this node and the candidate and is reachable, otherwise the candidate.
 func (n *Node) betterSuccessor(candidate NodeRef, reply PredecessorReply) NodeRef {
 	if !reply.HasPredecessor ||
@@ -85,7 +85,7 @@ func (n *Node) betterSuccessor(candidate NodeRef, reply PredecessorReply) NodeRe
 	return reply.Predecessor
 }
 
-// GetSuccessors is an RPC handler returning a copy of the successor list.
+// An RPC handler returning a copy of the successor list.
 func (n *Node) GetSuccessors(args *EmptyArgs, reply *SuccessorsReply) error {
 	n.mu.RLock()
 	defer n.mu.RUnlock()

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// maxLookupSteps bounds the number of hops in an iterative lookup.
+// Bound for the number of hops in an iterative lookup.
 const maxLookupSteps = 32
 
 // Information needed to indentify and contact a Chord node
@@ -29,7 +29,7 @@ type Node struct {
 	next  int // index of the next finger to fix
 }
 
-// newNode builds a node from the configuration. It starts a new ring if no
+// Builds a node from the configuration. It starts a new ring if no
 // join address is given, otherwise it only initializes empty state (the
 // caller is expected to call join).
 func newNode(cfg Config) *Node {
@@ -46,7 +46,7 @@ func newNode(cfg Config) *Node {
 	return n
 }
 
-// init allocates the node's data structures.
+// Allocates the node's data structures.
 func (n *Node) init(successorCount int) {
 	n.Successors = make([]NodeRef, successorCount)
 	n.FingerTable = initFingerTable(n.SelfRef)
@@ -55,7 +55,7 @@ func (n *Node) init(successorCount int) {
 	n.next = 0
 }
 
-// create starts a new ring consisting only of this node.
+// Starts a new ring consisting only of this node.
 func (n *Node) create(successorCount int) {
 	n.init(successorCount)
 
@@ -65,16 +65,16 @@ func (n *Node) create(successorCount int) {
 	}
 }
 
-// join joins the ring that the bootstrap node is part of, by finding this
+// Joins the ring that the n_prim node is part of, by finding this
 // node's successor and initializing the successor list from it.
-func (n *Node) join(bootstrap NodeRef) error {
-	// Ask the bootstrap node for its information (including its ID).
-	bootstrap, err := fetchNodeInfo(bootstrap.Address)
+func (n *Node) join(n_prim NodeRef) error {
+	// Ask the n_prim node for its information (including its ID).
+	n_prim, err := fetchNodeInfo(n_prim.Address)
 	if err != nil {
 		return err
 	}
 
-	successor, err := findSuccessor(n.SelfRef.ID, bootstrap, maxLookupSteps)
+	successor, err := findSuccessor(n.SelfRef.ID, n_prim, maxLookupSteps)
 	if err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func (n *Node) join(bootstrap NodeRef) error {
 	return nil
 }
 
-// setSuccessors replaces the successor list with first followed by the
+// Replaces the successor list with first followed by the
 // entries of rest. Missing entries are filled with this node itself.
 func (n *Node) setSuccessors(first NodeRef, rest []NodeRef) {
 	n.mu.Lock()
@@ -106,7 +106,7 @@ func (n *Node) setSuccessors(first NodeRef, rest []NodeRef) {
 	}
 }
 
-// GetNodeInfo is an RPC handler returning this node's reference.
+// An RPC handler returning this node's reference.
 func (n *Node) GetNodeInfo(args *EmptyArgs, reply *NodeInfoReply) error {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
@@ -115,7 +115,7 @@ func (n *Node) GetNodeInfo(args *EmptyArgs, reply *NodeInfoReply) error {
 	return nil
 }
 
-// startBackgroundTasks starts stabilize, fix fingers and check predecessor
+// Starts stabilize, fix fingers and check predecessor
 // in their own goroutines.
 func (n *Node) startBackgroundTasks(cfg Config) {
 	go runPeriodically(cfg.StabilizeInterval, "Stabilize", n.stabilize)
@@ -123,7 +123,7 @@ func (n *Node) startBackgroundTasks(cfg Config) {
 	go runPeriodically(cfg.CheckPredecessorInterval, "Check predecessor", n.checkPredecessor)
 }
 
-// runPeriodically calls task every interval milliseconds and logs any error
+// Calls task every interval milliseconds and logs any error
 // it returns. It never returns.
 func runPeriodically(interval int, name string, task func() error) {
 	ticker := time.NewTicker(time.Duration(interval) * time.Millisecond)

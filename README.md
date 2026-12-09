@@ -74,24 +74,3 @@ File Hello.txt stored at node 127.0.0.1:4171
 | `command.go`     | Command loop and the `StoreFile` / `Lookup` commands                                       |
 | `state.go`       | `PrintState` output                                                                        |
 
-## How it works
-
-- **Identifiers:** `ID = SHA-1("<ip>:<port>")` unless overridden with `-i`.
-  Filenames are hashed the same way, and a file is stored on the successor of its hash.
-- **Lookup:** each node answers `FindSuccessorStep` using only local knowledge,
-  either returning the successor or the closest preceding finger. The caller
-  repeats this for at most 32 steps.
-- **Join:** the new node asks the given node to find its successor and copies
-  that node's successor list. Predecessor and fingers are filled in by the periodic tasks.
-- **Maintenance:** three goroutines run periodically.
-  - `stabilize` verifies the successor, notifies it and refreshes the successor
-    list. If the first successor is down, the next one in the list is used.
-  - `fixFingers` refreshes one finger per call, in round-robin order.
-  - `checkPredecessor` clears the predecessor if it stops responding.
-- **Concurrency:** all node state is protected by a `sync.RWMutex`. Network
-  calls are made without holding the lock.
-
-## Limitations
-
-- Files are not replicated. If the owner of a file dies, the file is lost.
-- A new TCP connection is opened for every RPC.
