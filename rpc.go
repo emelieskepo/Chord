@@ -123,6 +123,7 @@ func fetchSuccessors(address string) ([]NodeRef, error) {
 	return reply.Successors, nil
 }
 
+// Fetches the files that belong to the newly joined node from its successor
 func fetchTransferFiles(address string, newNodeID *big.Int) (map[string]string, error) {
 	var reply TransferFilesReply
 
