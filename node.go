@@ -86,6 +86,24 @@ func (n *Node) join(n_prim NodeRef) error {
 
 	n.setSuccessors(successor, successors)
 
+	// Retrieve files that now belong to this node.
+	files, err := fetchTransferFiles(successor.Address, n.SelfRef.ID)
+	if err != nil {
+		return err
+	}
+
+	// Store the transferred files locally.
+	n.mu.Lock()
+	for filename, content := range files {
+		n.Files[filename] = content
+	}
+	n.mu.Unlock()
+
+	// Delete the transferred files from the successor.
+	if err := deleteTransferredFiles(successor.Address, files); err != nil {
+		return err
+	}
+
 	return nil
 }
 

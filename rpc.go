@@ -62,23 +62,40 @@ type GetFileReply struct {
 	Content string
 }
 
+// Request for retrieving files that should be transferred
+// to a newly joined node.
+type TransferFilesRequest struct {
+	NewNodeID *big.Int
+}
+
+// Reply containing files that should be transferred.
+type TransferFilesReply struct {
+	Files map[string]string
+}
+
+// Request to delete files after they have been
+// successfully transferred to another node.
+type DeleteTransferredFilesRequest struct {
+	Files map[string]string
+}
+
 // Performs a synchronous RPC to the node at address. A new connection is opened for every call.
 func call(address string, method string, request interface{}, reply interface{}) error {
-    conn, err := net.DialTimeout("tcp", address, 2*time.Second)
-    if err != nil {
-        return err
-    }
-    defer conn.Close()
+	conn, err := net.DialTimeout("tcp", address, 2*time.Second)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
 
-    // Set a deadline for the entire RPC communication.
-    if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
-        return err
-    }
+	// Set a deadline for the entire RPC communication.
+	if err := conn.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		return err
+	}
 
-    client := rpc.NewClient(conn)
-    defer client.Close()
+	client := rpc.NewClient(conn)
+	defer client.Close()
 
-    return client.Call(method, request, reply)
+	return client.Call(method, request, reply)
 }
 
 // Asks the node at address for its NodeRef. It also works as
@@ -104,6 +121,33 @@ func fetchSuccessors(address string) ([]NodeRef, error) {
 	}
 
 	return reply.Successors, nil
+}
+
+func fetchTransferFiles(address string, newNodeID *big.Int) (map[string]string, error) {
+	var reply TransferFilesReply
+
+	err := call(
+		address,
+		"Node.TransferFiles",
+		&TransferFilesRequest{NewNodeID: newNodeID},
+		&reply,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return reply.Files, nil
+}
+
+// Asks another node to delete files that have been
+// successfully transferred.
+func deleteTransferredFiles(address string, files map[string]string) error {
+	return call(
+		address,
+		"Node.DeleteTransferredFiles",
+		&DeleteTransferredFilesRequest{Files: files},
+		&NotifyReply{},
+	)
 }
 
 // Registers the node as an RPC service and starts accepting
